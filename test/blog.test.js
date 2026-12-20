@@ -1,7 +1,13 @@
 const fs=require('fs'),assert=require('assert'),path=require('path');
 const raiz=path.join(__dirname,'..');
 const base='https://pgfit.propiedadgo.com/';
-const paginas=['blog/index','blog/software-gestion-pilates-bilbao','blog/gestion-peluqueria-estetica-bizkaia','blog/software-gestion-yoga-bilbao','blog/gestion-box-crossfit-bizkaia','blog/gestion-centro-de-unas-bilbao','blog/gestion-centro-de-masajes-bizkaia','blog/software-gestion-gimnasio-bilbao'];
+// PRO-1011 A-8: la lista sale del directorio (el publicador de PGMarketing añade artículos sin tocar este test). Suelo = los 8 ficheros que ya existían: borrar uno no pasa.
+const archivos=fs.readdirSync(path.join(raiz,'blog')).filter(f=>f.endsWith('.html')).map(f=>f.slice(0,-5));
+const paginas=['blog/index',...archivos.filter(f=>f!=='index').sort().map(f=>'blog/'+f)];
+assert(paginas.length>=8,'blog/: faltan artículos publicados ('+paginas.length+' < 8)');
+for(const f of ['software-gestion-pilates-bilbao','gestion-peluqueria-estetica-bizkaia','software-gestion-yoga-bilbao','gestion-box-crossfit-bizkaia','gestion-centro-de-unas-bilbao','gestion-centro-de-masajes-bizkaia','software-gestion-gimnasio-bilbao'])assert(archivos.includes(f),'falta el artículo publicado blog/'+f+'.html');
+const indice=fs.readFileSync(path.join(raiz,'blog/index.html'),'utf8');
+const lista=indice.slice(indice.indexOf('<ul class="post-list">'),indice.indexOf('</ul>',indice.indexOf('<ul class="post-list">')));
 const urls={'blog/index':'blog'};
 const sitemap=fs.readFileSync(path.join(raiz,'sitemap.xml'),'utf8');
 const prohibidas=/gratis|gratuit|descuento|oferta|garantizad|mejor del mercado/i;
@@ -20,7 +26,7 @@ for(const pg of paginas){
     assert(o.publisher.parentOrganization&&o.publisher.sameAs.length>=3,pg+': publisher sin parent/sameAs');
     const nombres=JSON.stringify(o.areaServed);
     assert(/Bilbao/.test(nombres)&&/Bizkaia/.test(nombres),pg+': areaServed');
-    if(o['@type']==='BlogPosting'){assert.strictEqual(o.inLanguage,'es-ES');assert.strictEqual(o.datePublished,'2026-11-08');assert.deepStrictEqual(o.author,o.publisher);assert(o.headline);}
+    if(o['@type']==='BlogPosting'){assert.strictEqual(o.inLanguage,'es-ES');assert(/^\d{4}-\d{2}-\d{2}$/.test(o.datePublished)&&!Number.isNaN(Date.parse(o.datePublished)),pg+': datePublished no es una fecha ISO');assert.deepStrictEqual(o.author,o.publisher);assert(o.headline);}
   }
   assert(h.includes(`<link rel="canonical" href="${base}${slug}" />`),pg+': canonical');
   assert(h.includes(`<meta property="og:url" content="${base}${slug}" />`),pg+': og:url');
@@ -32,6 +38,7 @@ for(const pg of paginas){
   assert(/href="https:\/\/www\.facebook\.com\/1328754620329758\?utm_source=pgfit_blog/.test(cuerpo),pg+': sin enlace a Facebook de F&B con UTM');
   assert(!/propiedadgo-group|146758394|61566690741152/.test(h),pg+': enlaza a un perfil de PropiedadGO Group');
   assert(sitemap.includes(`<loc>${base}${slug}</loc>`),pg+': no está en sitemap.xml');
+  if(pg!=='blog/index')assert(lista.includes(`<a href="/${pg}">`),pg+': sin <li> en blog/index.html');
   if(pg!=='blog/index'){
     const vm={pilates:'/software-para-pilates',yoga:'/software-para-yoga',crossfit:'/software-para-crossfit','de-unas':'/software-para-centros-de-unas','de-masajes':'/software-para-centros-de-masajes',gimnasio:'/'};
     const v=Object.keys(vm).filter(k=>pg.includes(k)).map(k=>vm[k])[0]||'/software-para-peluquerias';
